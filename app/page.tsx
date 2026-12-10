@@ -61,11 +61,29 @@ export default function Home() {
   const [storeIdType, setStoreIdType] = useState<"Valid ID" | "Barangay ID" | "PhilSys ID" | "Driver's License">("Barangay ID");
   const [storeIdNumber, setStoreIdNumber] = useState("");
   const [storePermitImage, setStorePermitImage] = useState("");
+  const [authenticated, setAuthenticated] = useState(false);
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+
+  const demoAccounts: Record<string, { password: string; role: Role; name: string }> = {
+    "customer@barangaylink.ph": { password: "customer123", role: "Customer", name: "Maria Santos" },
+    "store@barangaylink.ph": { password: "store123", role: "Store owner", name: "Lola Nena" },
+    "admin@barangaylink.ph": { password: "admin123", role: "Admin", name: "Barangay Admin" },
+  };
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem("barangaylink-demo");
       if (saved) setData({ ...seed, ...JSON.parse(saved) as Partial<DemoData> });
+      const session = localStorage.getItem("barangaylink-session");
+      if (session) {
+        const account = JSON.parse(session) as { role: Role; name: string };
+        setRole(account.role);
+        setCustomerName(account.name);
+        setTab(account.role === "Customer" ? "Discover" : "Overview");
+        setAuthenticated(true);
+      }
     } catch { /* Start with demo data if saved state is unavailable. */ }
     setReady(true);
   }, []);
@@ -329,10 +347,76 @@ export default function Home() {
     else setTab(item);
   }
 
+  function signIn(event: React.FormEvent) {
+    event.preventDefault();
+    const email = loginEmail.trim().toLowerCase();
+    const account = demoAccounts[email];
+    if (!account || account.password !== loginPassword) {
+      setLoginError("Hindi tama ang email o password.");
+      return;
+    }
+    setLoginError("");
+    setRole(account.role);
+    setCustomerName(account.name);
+    setTab(account.role === "Customer" ? "Discover" : "Overview");
+    setAuthenticated(true);
+    localStorage.setItem("barangaylink-session", JSON.stringify({ role: account.role, name: account.name }));
+  }
+
+  function signOut() {
+    localStorage.removeItem("barangaylink-session");
+    setAuthenticated(false);
+    setRole("Customer");
+    setTab("Discover");
+    setLoginEmail("");
+    setLoginPassword("");
+    setLoginError("");
+  }
+
+  if (!authenticated) {
+    return (
+      <main className="login-page">
+        <section className="login-visual" aria-hidden="true">
+          <a className="login-brand" href="#"><span className="brand-mark">b<span>.</span></span><span className="brand-name">barangay<span>link</span></span></a>
+          <div className="login-visual-copy">
+            <span className="eyebrow">LOCAL GOODS · LOCAL PEOPLE</span>
+            <h1>Malapit sa buhay,<br /><em>malapit sa puso.</em></h1>
+            <p>Shop, sell, and serve the San Isidro community in one place.</p>
+          </div>
+          <div className="login-neighborhood">🏡<span>Made for neighbors</span></div>
+        </section>
+        <section className="login-panel">
+          <div className="login-card">
+            <span className="login-icon">b.</span>
+            <span className="eyebrow muted">WELCOME BACK</span>
+            <h2>Sign in to <em>BarangayLink</em></h2>
+            <p>Use one account to access the customer, store, or admin portal.</p>
+            <form onSubmit={signIn}>
+              <label className="login-label">Email address
+                <input type="email" value={loginEmail} onChange={(event) => setLoginEmail(event.target.value)} placeholder="name@barangaylink.ph" autoComplete="email" required />
+              </label>
+              <label className="login-label">Password
+                <input type="password" value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} placeholder="Enter your password" autoComplete="current-password" required />
+              </label>
+              {loginError && <div className="login-error" role="alert">{loginError}</div>}
+              <button className="button button-dark login-button" type="submit">Sign in <span>→</span></button>
+            </form>
+            <div className="demo-login">
+              <strong>Demo accounts</strong>
+              <button type="button" onClick={() => { setLoginEmail("customer@barangaylink.ph"); setLoginPassword("customer123"); }}>Customer · Maria</button>
+              <button type="button" onClick={() => { setLoginEmail("store@barangaylink.ph"); setLoginPassword("store123"); }}>Store owner · Lola Nena</button>
+              <button type="button" onClick={() => { setLoginEmail("admin@barangaylink.ph"); setLoginPassword("admin123"); }}>Admin · Barangay</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="app-shell">
       <aside className="sidebar">
-        <a className="brand" href="#" onClick={(event) => { event.preventDefault(); setRole("Customer"); setTab("Discover"); }}>
+        <a className="brand" href="#" onClick={(event) => { event.preventDefault(); setTab(role === "Customer" ? "Discover" : "Overview"); }}>
           <span className="brand-mark">b<span>.</span></span><span className="brand-name">barangay<span>link</span></span>
         </a>
         <div className="location-pill"><span>⌖</span><span><small>YOUR NEIGHBORHOOD</small><strong>San Isidro, PH</strong></span><span className="chevron">⌄</span></div>
@@ -347,7 +431,7 @@ export default function Home() {
         </nav>
         <div className="sidebar-spacer" />
         <div className="neighbor-card"><div className="neighbor-illustration">🏘️</div><strong>Every purchase<br />brings us closer.</strong><p>Support local. Grow together.</p><span>Made for San Isidro <b>♥</b></span></div>
-        <button className="profile" onClick={() => setNotice("Signed in as " + (role === "Customer" ? customerName : role === "Store owner" ? "Lola Nena (owner)" : "Barangay admin"))}>
+        <button className="profile" onClick={signOut} title="Sign out">
           <span className="avatar">{role === "Admin" ? "A" : role === "Store owner" ? "N" : "M"}</span><span className="profile-copy"><strong>{role === "Admin" ? "Barangay Admin" : role === "Store owner" ? "Nena’s Kitchen" : customerName}</strong><small>{role === "Admin" ? "Community admin" : role === "Store owner" ? "Store owner" : "Neighbor account"}</small></span><span className="chevron">⌄</span>
         </button>
       </aside>
@@ -356,7 +440,8 @@ export default function Home() {
         <header className="topbar">
           <div className="breadcrumbs">San Isidro <span>/</span> <strong>{tab === "Discover" ? "Marketplace" : tab}</strong></div>
           <div className="top-actions">
-            <label className="role-picker"><span>Demo view</span><select aria-label="Choose demo account" value={role} onChange={(event) => { const next = event.target.value as Role; setRole(next); setTab(next === "Customer" ? "Discover" : "Overview"); }}><option>Customer</option><option>Store owner</option><option>Admin</option></select><b>⌄</b></label>
+            <span className="signed-role">{role}</span>
+            <button className="logout-button" onClick={signOut}>Sign out</button>
             <button className="icon-button notification" aria-label="Notifications" onClick={() => setNotice("You’re all caught up — no new notifications.")}>♧<i /></button>
           </div>
         </header>

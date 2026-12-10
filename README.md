@@ -27,6 +27,12 @@ npm start
 
 ## Demo walkthrough
 
+The app opens with one shared login page. Use these demo accounts:
+
+- Customer: `customer@barangaylink.ph` / `customer123`
+- Store owner: `store@barangaylink.ph` / `store123`
+- Admin: `admin@barangaylink.ph` / `admin123`
+
 - Choose **Customer**, **Store owner**, or **Admin** from the top-right demo view selector.
 - As a customer, search/filter local products, add items to the basket, choose pickup or reservation, and check out. A mixed-store basket creates one separately tracked order per store. View each order under **My orders**.
 - The store owner can add products, advance orders from new → preparing → ready for pickup → completed, configure fulfillment, and view the assistant-access demo under **Settings**.
