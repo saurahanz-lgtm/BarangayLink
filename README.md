@@ -25,8 +25,13 @@ npm run build
 npm start
 ```
 
-## Demo walkthrough
-The app opens with signup. Create a Customer or Store Owner account, or create a Barangay Admin account using the admin registration code configured in the demo.
+## Account workflow
+
+- The app opens with signup.
+- Public registration creates a **pending account** and does not open any dashboard.
+- The barangay admin logs in and opens **Accounts**.
+- The admin approves or rejects the registration and assigns it as Customer, Store Owner, or Admin.
+- The approved user can then sign in and access only their assigned dashboard.
 - As a customer, search/filter local products, add items to the basket, choose pickup or reservation, and check out. A mixed-store basket creates one separately tracked order per store. View each order under **My orders**.
 - The store owner can add products, advance orders from new → preparing → ready for pickup → completed, configure fulfillment, and view the assistant-access demo under **Settings**.
 - The admin can review/approve pending stores and inspect the community report view. Approved stores and new products are immediately visible in discovery.

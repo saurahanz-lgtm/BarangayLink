@@ -77,20 +77,44 @@ export default function Home() {
   const [signupName, setSignupName] = useState("");
   const [signupEmail, setSignupEmail] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
-  const [signupRole, setSignupRole] = useState<Role>("Customer");
-  const [adminCode, setAdminCode] = useState("");
+  const [pendingMessage, setPendingMessage] = useState("");
+  const [pendingAccounts, setPendingAccounts] = useState<Record<string, { password: string; name: string }>>({});
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem("barangaylink-demo");
       if (saved) setData({ ...seed, ...JSON.parse(saved) as Partial<DemoData> });
+      let accounts: Record<string, { password: string; role: Role; name: string; status: "approved" }> = {};
+      try {
+        accounts = JSON.parse(localStorage.getItem("barangaylink-accounts") ?? "{}");
+      } catch {}
+      if (!accounts["admin@barangaylink.ph"]) {
+        accounts["admin@barangaylink.ph"] = {
+          password: "admin2026",
+          role: "Admin",
+          name: "Barangay Administrator",
+          status: "approved",
+        };
+        localStorage.setItem("barangaylink-accounts", JSON.stringify(accounts));
+      }
+      try {
+        setPendingAccounts(JSON.parse(localStorage.getItem("barangaylink-pending-accounts") ?? "{}"));
+      } catch {
+        setPendingAccounts({});
+      }
       const session = localStorage.getItem("barangaylink-session");
       if (session) {
-        const account = JSON.parse(session) as { role: Role; name: string };
-        setRole(account.role);
-        setCustomerName(account.name);
-        setTab(account.role === "Customer" ? "Discover" : "Overview");
-        setAuthenticated(true);
+        const savedSession = JSON.parse(session) as { role: Role; name: string };
+        const savedAccounts = JSON.parse(localStorage.getItem("barangaylink-accounts") ?? "{}") as Record<string, { role: Role; name: string; status?: "approved" }>;
+        const approved = Object.values(savedAccounts).find((account) => account.role === savedSession.role && account.name === savedSession.name && account.status === "approved");
+        if (approved) {
+          setRole(savedSession.role);
+          setCustomerName(savedSession.name);
+          setTab(savedSession.role === "Customer" ? "Discover" : "Overview");
+          setAuthenticated(true);
+        } else {
+          localStorage.removeItem("barangaylink-session");
+        }
       }
     } catch { /* Start with demo data if saved state is unavailable. */ }
     setReady(true);
@@ -274,6 +298,33 @@ export default function Home() {
   function approveStore(id: string) {
     updateData((current) => ({ ...current, stores: current.stores.map((store) => store.id === id ? { ...store, approved: true } : store) }));
   }
+  function approveAccount(email: string, assignedRole: Role) {
+    const pending = pendingAccounts[email];
+    if (!pending) return;
+    let accounts: Record<string, { password: string; role: Role; name: string; status: "approved" }> = {};
+    try {
+      accounts = JSON.parse(localStorage.getItem("barangaylink-accounts") ?? "{}");
+    } catch {}
+    accounts[email] = {
+      password: pending.password,
+      role: assignedRole,
+      name: pending.name,
+      status: "approved",
+    };
+    localStorage.setItem("barangaylink-accounts", JSON.stringify(accounts));
+    const nextPending = { ...pendingAccounts };
+    delete nextPending[email];
+    setPendingAccounts(nextPending);
+    localStorage.setItem("barangaylink-pending-accounts", JSON.stringify(nextPending));
+    setNotice(`${pending.name} was approved as ${assignedRole}.`);
+  }
+  function rejectAccount(email: string) {
+    const nextPending = { ...pendingAccounts };
+    delete nextPending[email];
+    setPendingAccounts(nextPending);
+    localStorage.setItem("barangaylink-pending-accounts", JSON.stringify(nextPending));
+    setNotice("Registration was rejected.");
+  }
   function readImage(event: React.ChangeEvent<HTMLInputElement>, target: "product" | "store") {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -362,7 +413,7 @@ export default function Home() {
     ? [{ label: "Discover", icon: "⌕" }, { label: "My orders", icon: "▤" }, { label: "Basket", icon: "🛍", badge: cartCount }]
     : role === "Store owner"
       ? [{ label: "Overview", icon: "▦" }, { label: "Products", icon: "◇" }, { label: "Orders", icon: "▤" }, { label: "Settings", icon: "⚙" }]
-      : [{ label: "Overview", icon: "▦" }, { label: "Stores", icon: "⌂" }, { label: "Reports", icon: "▤" }];
+      : [{ label: "Overview", icon: "▦" }, { label: "Accounts", icon: "♙" }, { label: "Stores", icon: "⌂" }, { label: "Reports", icon: "▤" }];
 
   function setNavigation(item: string) {
     if (item === "My orders") setTab("Orders");
@@ -373,14 +424,23 @@ export default function Home() {
   function signIn(event: React.FormEvent) {
     event.preventDefault();
     const email = loginEmail.trim().toLowerCase();
-    let accounts: Record<string, { password: string; role: Role; name: string }> = {};
+    let accounts: Record<string, { password: string; role: Role; name: string; status?: "approved" }> = {};
     try {
       accounts = JSON.parse(localStorage.getItem("barangaylink-accounts") ?? "{}");
     } catch {
       accounts = {};
     }
     const account = accounts[email];
-    if (!account || account.password !== loginPassword) {
+    if (!account) {
+      setLoginError("Hindi natagpuan ang account.");
+      return;
+    }
+    if (account.status !== "approved") {
+      setLoginError("Naghihintay pa ang account sa pag-apruba ng barangay admin.");
+      setPendingMessage("Naka-submit na ang iyong registration. Hintayin ang admin approval.");
+      return;
+    }
+    if (account.password !== loginPassword) {
       setLoginError("Hindi tama ang email o password, o walang account sa device na ito.");
       return;
     }
@@ -399,27 +459,28 @@ export default function Home() {
       setLoginError("Punan ang pangalan at gumamit ng password na may hindi bababa sa 6 characters.");
       return;
     }
-    if (signupRole === "Admin" && adminCode.trim() !== "BARANGAY2026") {
-      setLoginError("Hindi tama ang barangay admin registration code.");
-      return;
-    }
-    let accounts: Record<string, { password: string; role: Role; name: string }> = {};
+    let accounts: Record<string, { password: string; role: Role; name: string; status?: "approved" }> = {};
     try {
       accounts = JSON.parse(localStorage.getItem("barangaylink-accounts") ?? "{}");
     } catch {
       accounts = {};
     }
-    if (accounts[email]) {
+    let pending: Record<string, { password: string; name: string }> = {};
+    try {
+      pending = JSON.parse(localStorage.getItem("barangaylink-pending-accounts") ?? "{}");
+    } catch {}
+    if (accounts[email] || pending[email]) {
       setLoginError("Mayroon nang account gamit ang email na ito.");
       return;
     }
-    accounts[email] = { password: signupPassword, role: signupRole, name: signupName.trim() };
-    localStorage.setItem("barangaylink-accounts", JSON.stringify(accounts));
-    setRole(signupRole);
-    setCustomerName(signupName.trim());
-    setTab(signupRole === "Customer" ? "Discover" : "Overview");
-    setAuthenticated(true);
-    localStorage.setItem("barangaylink-session", JSON.stringify({ role: signupRole, name: signupName.trim() }));
+    pending[email] = { password: signupPassword, name: signupName.trim() };
+    localStorage.setItem("barangaylink-pending-accounts", JSON.stringify(pending));
+    setPendingAccounts(pending);
+    setPendingMessage("Naka-submit na ang iyong registration. Hindi ka maaaring mag-access ng dashboard hangga’t hindi ka inaaprubahan ng barangay admin.");
+    setLoginError("");
+    setSignupName("");
+    setSignupEmail("");
+    setSignupPassword("");
   }
 
   function signOut() {
@@ -430,6 +491,8 @@ export default function Home() {
     setLoginEmail("");
     setLoginPassword("");
     setLoginError("");
+    setPendingMessage("");
+    setAuthMode("signup");
   }
 
   if (!authenticated) {
@@ -449,7 +512,8 @@ export default function Home() {
             <span className="login-icon">b.</span>
             <span className="eyebrow muted">{authMode === "signup" ? "CREATE AN ACCOUNT" : "WELCOME BACK"}</span>
             <h2>{authMode === "signup" ? "Join" : "Sign in"} <em>BarangayLink</em></h2>
-            <p>{authMode === "signup" ? "Create a customer, store owner, or verified barangay admin account." : "Use the account you created on this device."}</p>
+            <p>{authMode === "signup" ? "Submit your registration for barangay admin approval." : "Use the approved account assigned to you by the barangay admin."}</p>
+            {pendingMessage && <div className="pending-registration"><strong>Registration pending</strong><span>{pendingMessage}</span></div>}
             {authMode === "signup" ? (
               <form onSubmit={signUp}>
                 <label className="login-label">Full name
@@ -461,18 +525,6 @@ export default function Home() {
                 <label className="login-label">Password
                   <input type="password" value={signupPassword} onChange={(event) => setSignupPassword(event.target.value)} placeholder="At least 6 characters" autoComplete="new-password" required />
                 </label>
-                <label className="login-label">Account type
-                  <select value={signupRole} onChange={(event) => setSignupRole(event.target.value as Role)}>
-                    <option>Customer</option>
-                    <option>Store owner</option>
-                    <option>Admin</option>
-                  </select>
-                </label>
-                {signupRole === "Admin" && (
-                  <label className="login-label">Barangay admin registration code
-                    <input value={adminCode} onChange={(event) => setAdminCode(event.target.value)} placeholder="Enter admin code" />
-                  </label>
-                )}
                 {loginError && <div className="login-error" role="alert">{loginError}</div>}
                 <button className="button button-dark login-button" type="submit">Create account <span>→</span></button>
               </form>
@@ -741,6 +793,36 @@ export default function Home() {
           )}
 
           {role === "Admin" && tab === "Overview" && <section className="page-section"><div className="dashboard-welcome"><div><span className="eyebrow muted">SAN ISIDRO COMMUNITY</span><h1 className="page-title">Barangay overview</h1><p className="page-intro">A healthy local marketplace starts with you.</p></div><span className="admin-date">Updated just now · Live</span></div><div className="metric-grid"><div className="metric-card"><span>Active stores <b>⌂</b></span><strong>{liveStores.length.toString().padStart(2, "0")}</strong><small>Approved neighborhood businesses</small></div><div className="metric-card"><span>Pending approval <b>◷</b></span><strong>{data.stores.filter((store) => !store.approved).length.toString().padStart(2, "0")}</strong><small>Ready for your review</small></div><div className="metric-card"><span>Orders this week <b>▤</b></span><strong>{data.orders.length.toString().padStart(2, "0")}</strong><small>Across all local stores</small></div><div className="metric-card"><span>Local sales <b>↗</b></span><strong>{money(data.orders.filter((order) => order.status !== "Cancelled").reduce((sum, order) => sum + order.total, 0))}</strong><small>Community marketplace total</small></div></div><div className="dashboard-grid"><section className="panel"><div className="panel-heading"><div><span className="eyebrow muted">REQUIRES REVIEW</span><h2>Pending stores</h2></div><button className="text-button" onClick={() => setTab("Stores")}>All applications →</button></div>{data.stores.filter((store) => !store.approved).map((store) => <div className="pending-store" key={store.id}><span className="store-avatar small" style={{ backgroundColor: store.accent }}>{store.emoji}</span><div><strong>{store.name}</strong><small>{store.category} · {store.neighborhood}</small></div><button className="approve-button" onClick={() => approveStore(store.id)}>Review & approve →</button></div>)}{!data.stores.some((store) => !store.approved) && <p className="quiet-note">You’re all caught up. No pending stores.</p>}</section><section className="panel"><div className="panel-heading"><div><span className="eyebrow muted">COMMUNITY HEALTH</span><h2>Recent activity</h2></div></div><div className="activity-item"><span>🧺</span><p><strong>{data.orders.length} orders</strong> placed across your neighborhood.<small>Updated moments ago</small></p></div><div className="activity-item"><span>🏪</span><p><strong>{liveStores.length} local stores</strong> are open for business.<small>Marketplace status</small></p></div><div className="activity-item"><span>🌱</span><p>Local shopping keeps San Isidro thriving.<small>Thanks for being here.</small></p></div></section></div></section>}
+
+          {role === "Admin" && tab === "Accounts" && (
+            <section className="page-section">
+              <div className="eyebrow muted">ACCOUNT APPROVAL</div>
+              <h1 className="page-title">Pending registrations</h1>
+              <p className="page-intro">The barangay admin reviews each account and assigns its system role.</p>
+              {Object.keys(pendingAccounts).length === 0 ? (
+                <div className="empty-panel"><span>✓</span><h2>No pending accounts</h2><p>New registrations will appear here for approval.</p></div>
+              ) : (
+                <div className="admin-store-list">
+                  {Object.entries(pendingAccounts).map(([email, account], index) => (
+                    <article className="admin-store" key={email}>
+                      <span className="store-avatar small">👤</span>
+                      <div><strong>{account.name}</strong><small>{email}</small></div>
+                      <select id={`account-role-${index}`} className="account-role-select" defaultValue="Customer" aria-label={`Role for ${account.name}`}>
+                        <option value="Customer">Customer</option>
+                        <option value="Store owner">Store Owner</option>
+                        <option value="Admin">Admin</option>
+                      </select>
+                      <button className="approve-button" onClick={() => {
+                        const select = document.getElementById(`account-role-${index}`) as HTMLSelectElement;
+                        approveAccount(email, select.value as Role);
+                      }}>Approve</button>
+                      <button className="delete-button" onClick={() => rejectAccount(email)}>Reject</button>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
 
           {role === "Admin" && tab === "Stores" && (
             <section className="page-section">
