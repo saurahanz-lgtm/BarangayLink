@@ -61,6 +61,14 @@ export default function Home() {
   const [storeIdType, setStoreIdType] = useState<"Valid ID" | "Barangay ID" | "PhilSys ID" | "Driver's License">("Barangay ID");
   const [storeIdNumber, setStoreIdNumber] = useState("");
   const [storePermitImage, setStorePermitImage] = useState("");
+  const [editingProductId, setEditingProductId] = useState("");
+  const [ownerOrderFilter, setOwnerOrderFilter] = useState<"All" | "New" | "Preparing" | "Completed">("All");
+  const [assistantActive, setAssistantActive] = useState(true);
+  const [assistantOrderAccess, setAssistantOrderAccess] = useState(true);
+  const [assistantProductAccess, setAssistantProductAccess] = useState(true);
+  const [showReport, setShowReport] = useState(false);
+  const [reportText, setReportText] = useState("");
+  const [communityReports, setCommunityReports] = useState<string[]>([]);
   const [authenticated, setAuthenticated] = useState(false);
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
@@ -231,6 +239,18 @@ export default function Home() {
       };
     });
   }
+  function rejectOrCancelOrder(id: string) {
+    updateOrder(id, "Cancelled");
+    setNotice(`${id} was cancelled and any reserved stock was restored.`);
+  }
+  function deleteProduct(productId: string) {
+    updateData((current) => ({
+      ...current,
+      products: current.products.filter((product) => product.id !== productId),
+      cart: Object.fromEntries(Object.entries(current.cart).filter(([id]) => id !== productId)),
+    }));
+    setNotice("Product removed from the marketplace.");
+  }
   function completeScannedOrder(decodedText: string) {
     const orderId = decodedText.includes("|") ? decodedText.split("|").pop()?.trim() : decodedText.trim();
     if (!orderId) return;
@@ -279,7 +299,7 @@ export default function Home() {
       return;
     }
     const product: Product = {
-      id: `p${Date.now()}`,
+      id: editingProductId || `p${Date.now()}`,
       name: productName.trim(),
       category: productCategory,
       price: Number(productPrice),
@@ -291,7 +311,9 @@ export default function Home() {
     };
     updateData((current) => ({
       ...current,
-      products: [product, ...current.products.filter((item) => item.name !== productName.trim())],
+      products: editingProductId
+        ? current.products.map((item) => item.id === editingProductId ? product : item)
+        : [product, ...current.products],
     }));
     setProductName("");
     setProductPrice("");
@@ -299,6 +321,7 @@ export default function Home() {
     setProductStock("10");
     setProductCategory("Meals");
     setProductImage("");
+    setEditingProductId("");
     setShowAddProduct(false);
     setNotice("Your new product is live in the marketplace"); window.setTimeout(() => setNotice(""), 2400);
   }
@@ -477,7 +500,7 @@ export default function Home() {
             {cartEntries.length === 0 ? <div className="empty-panel"><span>🛍️</span><h2>Your basket is taking a little break</h2><p>Find something lovely from a neighbor’s shop.</p><button className="button button-dark" onClick={() => setTab("Discover")}>Browse marketplace <span>→</span></button></div> : <>
               <div className="fulfillment-select"><div><strong>How would you like to collect?</strong><small>Choose once for all stores in this basket.</small></div><div className="segmented">{(data.fulfillmentOptions ?? seed.fulfillmentOptions).map((item) => <button key={item} className={data.fulfillment === item ? "selected" : ""} onClick={() => updateData((current) => ({ ...current, fulfillment: item }))}>{item === "Pickup" ? "↗" : item === "Delivery" ? "🛵" : "◷"} {item}</button>)}</div></div>
               <div className="checkout-layout"><div className="basket-stores">{Object.entries(cartByStore).map(([storeId, products]) => { const store = data.stores.find((item) => item.id === storeId)!; return <article className="basket-store" key={storeId}><div className="basket-store-head"><span className="store-avatar small" style={{ backgroundColor: store.accent }}>{store.emoji}</span><div><strong>{store.name}</strong><small>{data.fulfillment} at {store.neighborhood}</small></div><span className="split-label">SEPARATE ORDER</span></div>{products.map((product) => <div className="basket-line" key={product.id}><span className="basket-product-icon" style={{ backgroundColor: store.accent }}>{product.emoji}</span><div className="basket-product-copy"><strong>{product.name}</strong><small>{money(product.price)} each</small></div><div className="quantity-control"><button aria-label={`Remove one ${product.name}`} onClick={() => changeQuantity(product.id, -1)}>−</button><span>{data.cart[product.id]}</span><button aria-label={`Add one ${product.name}`} onClick={() => changeQuantity(product.id, 1)}>+</button></div><strong className="line-total">{money(product.price * data.cart[product.id])}</strong></div>)}</article>; })}</div>
-                <aside className="order-summary"><span className="eyebrow muted">ORDER SUMMARY</span><h2>Almost yours.</h2><div className="summary-row"><span>Items ({cartCount})</span><strong>{money(cartTotal)}</strong></div><div className="summary-row"><span>Collection</span><strong>{data.fulfillment}</strong></div><div className="summary-row"><span>Local delivery</span><strong className="free">Not available</strong></div><div className="summary-divider" /><div className="summary-row summary-total"><span>Total</span><strong>{money(cartTotal)}</strong></div><p className="split-note">Your basket becomes <strong>{Object.keys(cartByStore).length} separate {Object.keys(cartByStore).length === 1 ? "store order" : "store orders"}</strong>. Each shop will confirm independently.</p><button className="button button-dark full-button" onClick={() => setShowCheckout(true)}>Continue to checkout <span>→</span></button><button className="back-link" onClick={() => setTab("Discover")}>← Keep exploring</button></aside></div>
+                <aside className="order-summary"><span className="eyebrow muted">ORDER SUMMARY</span><h2>Almost yours.</h2><div className="summary-row"><span>Items ({cartCount})</span><strong>{money(cartTotal)}</strong></div><div className="summary-row"><span>Collection</span><strong>{data.fulfillment}</strong></div><div className="summary-row"><span>Payment</span><strong className="free">COD</strong></div><div className="summary-divider" /><div className="summary-row summary-total"><span>Total</span><strong>{money(cartTotal)}</strong></div><p className="split-note">Your basket becomes <strong>{Object.keys(cartByStore).length} separate {Object.keys(cartByStore).length === 1 ? "store order" : "store orders"}</strong>. Each shop will confirm independently.</p><button className="button button-dark full-button" onClick={() => setShowCheckout(true)}>Continue to checkout <span>→</span></button><button className="back-link" onClick={() => setTab("Discover")}>← Keep exploring</button></aside></div>
             </>}
           </section>}
 
@@ -486,6 +509,7 @@ export default function Home() {
               <div className="eyebrow muted">YOUR LOCAL SHOPPING</div>
               <h1 className="page-title">My orders</h1>
               <p className="page-intro">A little update from your neighborhood stores.</p>
+              <button className="button button-dark report-submit-button" onClick={() => setShowReport(true)}>⚑ Submit a report</button>
               {customerOrders.length === 0 ? (
                 <div className="empty-panel">
                   <span>📦</span><h2>Nothing on the way yet</h2>
@@ -518,6 +542,9 @@ export default function Home() {
                           <span>{order.fulfillment === "Pickup" ? "↗ Pickup" : order.fulfillment === "Delivery" ? "🛵 Delivery" : "◷ Reservation"} · {store.neighborhood}</span>
                           <strong>Total {money(order.total)}</strong>
                         </div>
+                        {(order.status === "New" || order.status === "Preparing") && (
+                          <div className="order-cancel-row"><button className="cancel-order-button" onClick={() => rejectOrCancelOrder(order.id)}>Cancel order</button></div>
+                        )}
                       </article>
                     );
                   })}
@@ -532,7 +559,7 @@ export default function Home() {
             <section className="page-section">
               <div className="dashboard-welcome">
                 <div><span className="eyebrow muted">YOUR NEIGHBORHOOD STORE</span><h1 className="page-title">Your products</h1><p className="page-intro">Manage the things you share with your community.</p></div>
-                <button className="button button-dark" onClick={() => { setProductName(""); setProductPrice(""); setProductDescription(""); setProductStock("10"); setProductCategory("Meals"); setProductImage(""); setShowAddProduct(true); }}>＋ Add a product</button>
+                <button className="button button-dark" onClick={() => { setEditingProductId(""); setProductName(""); setProductPrice(""); setProductDescription(""); setProductStock("10"); setProductCategory("Meals"); setProductImage(""); setShowAddProduct(true); }}>＋ Add a product</button>
               </div>
               <div className="owner-products">
                 {data.products.filter((product) => product.storeId === ownerStore.id).map((product) => (
@@ -544,6 +571,7 @@ export default function Home() {
                     <strong>{money(product.price)}</strong>
                     <span className="inventory-status"><i /> In stock</span>
                     <button className="edit-button" onClick={() => {
+                      setEditingProductId(product.id);
                       setProductName(product.name);
                       setProductPrice(String(product.price));
                       setProductDescription(product.description);
@@ -552,6 +580,7 @@ export default function Home() {
                       setProductImage(product.imageUrl ?? "");
                       setShowAddProduct(true);
                     }}>Edit</button>
+                    <button className="delete-button" onClick={() => deleteProduct(product.id)}>Remove</button>
                   </article>
                 ))}
               </div>
@@ -569,16 +598,16 @@ export default function Home() {
                 <button className="button button-dark" onClick={() => { setScannerInput(""); setShowScanner(true); }}>▦ Scan order QR</button>
               </div>
               <div className="filter-tabs">
-                <button className="selected">All orders <span>{ownerOrders.length}</span></button>
-                <button onClick={() => setNotice("Showing only new orders")}>New</button>
-                <button onClick={() => setNotice("Showing orders being prepared")}>Preparing</button>
-                <button onClick={() => setNotice("Showing completed orders")}>Completed</button>
+                <button className={ownerOrderFilter === "All" ? "selected" : ""} onClick={() => setOwnerOrderFilter("All")}>All orders <span>{ownerOrders.length}</span></button>
+                <button className={ownerOrderFilter === "New" ? "selected" : ""} onClick={() => setOwnerOrderFilter("New")}>New</button>
+                <button className={ownerOrderFilter === "Preparing" ? "selected" : ""} onClick={() => setOwnerOrderFilter("Preparing")}>Preparing</button>
+                <button className={ownerOrderFilter === "Completed" ? "selected" : ""} onClick={() => setOwnerOrderFilter("Completed")}>Completed</button>
               </div>
               {ownerOrders.length === 0 ? (
                 <div className="empty-panel"><span>📦</span><h2>No orders just yet</h2><p>Keep sharing what you make — your neighbors are nearby.</p></div>
               ) : (
                 <div className="owner-order-list">
-                  {ownerOrders.map((order) => (
+                  {ownerOrders.filter((order) => ownerOrderFilter === "All" || order.status === ownerOrderFilter).map((order) => (
                     <article className="owner-order-card" key={order.id}>
                       <div className="order-store-head">
                         <span className="order-avatar">🧺</span>
@@ -595,7 +624,12 @@ export default function Home() {
                       </div>
                       <div className="owner-order-actions">
                         <span>✦ COD order · {order.createdAt}</span>
-                        {order.status === "New" && <button className="button button-dark small-button" onClick={() => updateOrder(order.id, "Preparing")}>Accept & prepare →</button>}
+                        {order.status === "New" && (
+                          <>
+                            <button className="button button-dark small-button" onClick={() => updateOrder(order.id, "Preparing")}>Accept & prepare →</button>
+                            <button className="cancel-order-button" onClick={() => rejectOrCancelOrder(order.id)}>Reject</button>
+                          </>
+                        )}
                         {order.status === "Preparing" && <button className="button button-dark small-button" onClick={() => updateOrder(order.id, "Ready for pickup")}>Mark ready for pickup →</button>}
                         {order.status === "Ready for pickup" && (
                           <>
@@ -612,7 +646,38 @@ export default function Home() {
             </section>
           )}
 
-          {role === "Store owner" && tab === "Settings" && <section className="page-section"><div className="eyebrow muted">YOUR BUSINESS, YOUR WAY</div><h1 className="page-title">Store settings</h1><p className="page-intro">Make it easy for neighbors to shop with you.</p><div className="settings-card"><div className="settings-title"><span className="store-avatar" style={{ backgroundColor: ownerStore.accent }}>{ownerStore.emoji}</span><div><h2>{ownerStore.name}</h2><p>{ownerStore.category} · {ownerStore.neighborhood}</p></div><span className="verified">✓ Verified</span></div><div className="setting-block"><h3>Order fulfillment</h3><p>Choose the ways customers can collect orders from your store.</p><button className={`setting-choice ${(data.fulfillmentOptions ?? seed.fulfillmentOptions).includes("Pickup") ? "selected" : ""}`} onClick={() => toggleFulfillmentOption("Pickup")}><span className="choice-icon">↗</span><span><strong>In-store pickup</strong><small>Customers come to your store when their order is ready.</small></span><i>{(data.fulfillmentOptions ?? seed.fulfillmentOptions).includes("Pickup") ? "✓" : "○"}</i></button><button className={`setting-choice ${(data.fulfillmentOptions ?? seed.fulfillmentOptions).includes("Reservation") ? "selected" : ""}`} onClick={() => toggleFulfillmentOption("Reservation")}><span className="choice-icon">◷</span><span><strong>Reservations</strong><small>Neighbors reserve now and arrange collection with you.</small></span><i>{(data.fulfillmentOptions ?? seed.fulfillmentOptions).includes("Reservation") ? "✓" : "○"}</i></button></div><div className="setting-block"><h3>Assistant access</h3><p>Let a trusted helper manage your store on BarangayLink.</p><div className="assistant-row"><span className="avatar assistant-avatar">R</span><span><strong>Romy Dela Cruz</strong><small>Store assistant · Product and order access</small></span><span className="access-pill">Active access</span><button className="edit-button" onClick={() => setNotice("Assistant access can be managed by the store owner.")}>Manage</button></div><button className="back-link add-assistant" onClick={() => setNotice("Invite link copied — share it with a trusted assistant.")}>＋ Invite a store assistant</button></div></div></section>}
+          {role === "Store owner" && tab === "Settings" && (
+            <section className="page-section">
+              <div className="eyebrow muted">YOUR BUSINESS, YOUR WAY</div>
+              <h1 className="page-title">Store settings</h1>
+              <p className="page-intro">Make it easy for neighbors to shop with you.</p>
+              <div className="settings-card">
+                <div className="settings-title"><span className="store-avatar" style={{ backgroundColor: ownerStore.accent }}>{ownerStore.emoji}</span><div><h2>{ownerStore.name}</h2><p>{ownerStore.category} · {ownerStore.neighborhood}</p></div><span className="verified">✓ Verified</span></div>
+                <div className="setting-block">
+                  <h3>Order fulfillment</h3>
+                  <p>Choose the ways customers can collect orders from your store.</p>
+                  {(["Pickup", "Reservation", "Delivery"] as Fulfillment[]).map((option) => (
+                    <button key={option} className={`setting-choice ${(data.fulfillmentOptions ?? seed.fulfillmentOptions).includes(option) ? "selected" : ""}`} onClick={() => toggleFulfillmentOption(option)}>
+                      <span className="choice-icon">{option === "Pickup" ? "↗" : option === "Reservation" ? "◷" : "🛵"}</span>
+                      <span><strong>{option === "Pickup" ? "In-store pickup" : option === "Reservation" ? "Reservations" : "Store delivery"}</strong><small>{option === "Pickup" ? "Customers come to your store." : option === "Reservation" ? "Neighbors reserve for later." : "Your store handles the delivery."}</small></span>
+                      <i>{(data.fulfillmentOptions ?? seed.fulfillmentOptions).includes(option) ? "✓" : "○"}</i>
+                    </button>
+                  ))}
+                </div>
+                <div className="setting-block">
+                  <h3>Assistant access</h3>
+                  <p>Control what your trusted helper can manage.</p>
+                  <div className="assistant-row"><span className="avatar assistant-avatar">R</span><span><strong>Romy Dela Cruz</strong><small>{assistantActive ? "Active assistant" : "Assistant revoked"}</small></span><button className="edit-button" onClick={() => setAssistantActive((active) => !active)}>{assistantActive ? "Revoke" : "Reactivate"}</button></div>
+                  {assistantActive && (
+                    <div className="assistant-permissions">
+                      <button className={`setting-choice ${assistantOrderAccess ? "selected" : ""}`} onClick={() => setAssistantOrderAccess((active) => !active)}><span><strong>Manage orders</strong></span><i>{assistantOrderAccess ? "✓" : "○"}</i></button>
+                      <button className={`setting-choice ${assistantProductAccess ? "selected" : ""}`} onClick={() => setAssistantProductAccess((active) => !active)}><span><strong>Manage products</strong></span><i>{assistantProductAccess ? "✓" : "○"}</i></button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
 
           {role === "Admin" && tab === "Overview" && <section className="page-section"><div className="dashboard-welcome"><div><span className="eyebrow muted">SAN ISIDRO COMMUNITY</span><h1 className="page-title">Barangay overview</h1><p className="page-intro">A healthy local marketplace starts with you.</p></div><span className="admin-date">Updated just now · Live</span></div><div className="metric-grid"><div className="metric-card"><span>Active stores <b>⌂</b></span><strong>{liveStores.length.toString().padStart(2, "0")}</strong><small>Approved neighborhood businesses</small></div><div className="metric-card"><span>Pending approval <b>◷</b></span><strong>{data.stores.filter((store) => !store.approved).length.toString().padStart(2, "0")}</strong><small>Ready for your review</small></div><div className="metric-card"><span>Orders this week <b>▤</b></span><strong>{data.orders.length.toString().padStart(2, "0")}</strong><small>Across all local stores</small></div><div className="metric-card"><span>Local sales <b>↗</b></span><strong>{money(data.orders.filter((order) => order.status !== "Cancelled").reduce((sum, order) => sum + order.total, 0))}</strong><small>Community marketplace total</small></div></div><div className="dashboard-grid"><section className="panel"><div className="panel-heading"><div><span className="eyebrow muted">REQUIRES REVIEW</span><h2>Pending stores</h2></div><button className="text-button" onClick={() => setTab("Stores")}>All applications →</button></div>{data.stores.filter((store) => !store.approved).map((store) => <div className="pending-store" key={store.id}><span className="store-avatar small" style={{ backgroundColor: store.accent }}>{store.emoji}</span><div><strong>{store.name}</strong><small>{store.category} · {store.neighborhood}</small></div><button className="approve-button" onClick={() => approveStore(store.id)}>Review & approve →</button></div>)}{!data.stores.some((store) => !store.approved) && <p className="quiet-note">You’re all caught up. No pending stores.</p>}</section><section className="panel"><div className="panel-heading"><div><span className="eyebrow muted">COMMUNITY HEALTH</span><h2>Recent activity</h2></div></div><div className="activity-item"><span>🧺</span><p><strong>{data.orders.length} orders</strong> placed across your neighborhood.<small>Updated moments ago</small></p></div><div className="activity-item"><span>🏪</span><p><strong>{liveStores.length} local stores</strong> are open for business.<small>Marketplace status</small></p></div><div className="activity-item"><span>🌱</span><p>Local shopping keeps San Isidro thriving.<small>Thanks for being here.</small></p></div></section></div></section>}
 
@@ -631,14 +696,28 @@ export default function Home() {
                   <article className="admin-store" key={store.id}>
                     <span className="store-avatar" style={{ backgroundColor: store.accent }}>{store.emoji}</span>
                     <div><strong>{store.name}</strong><small>{store.category} · {store.neighborhood}{store.ownerName ? ` · Owner: ${store.ownerName}` : ""}</small></div>
-                    {store.approved ? <span className="verified">✓ Admin registered</span> : <><span className="pending-pill">Incomplete registration</span><button className="approve-button" onClick={() => approveStore(store.id)}>Complete registration →</button></>}
+                    {store.approved ? (
+                      <>
+                        <span className="verified">✓ Admin registered</span>
+                        <button className="delete-button" onClick={() => updateData((current) => ({ ...current, stores: current.stores.map((item) => item.id === store.id ? { ...item, approved: false } : item) }))}>Suspend</button>
+                      </>
+                    ) : <><span className="pending-pill">Incomplete registration</span><button className="approve-button" onClick={() => approveStore(store.id)}>Complete registration →</button></>}
                   </article>
                 ))}
               </div>
             </section>
           )}
 
-          {role === "Admin" && tab === "Reports" && <section className="page-section"><div className="eyebrow muted">TRANSPARENCY & TRUST</div><h1 className="page-title">Community reports</h1><p className="page-intro">Keep the neighborhood marketplace safe, helpful, and welcoming.</p><div className="report-summary"><div className="report-icon">✳</div><div><span className="eyebrow muted">REPORTS NEEDING ATTENTION</span><h2>All clear for now</h2><p>There are no new community reports to review.</p></div><span className="clear-badge">✓ Clear</span></div><div className="report-categories">{[{ icon: "⚑", name: "Store or listing reports", count: 0 }, { icon: "◉", name: "Customer support requests", count: 0 }, { icon: "♡", name: "Community feedback", count: 2 }].map((item) => <div className="report-row" key={item.name}><span className="report-row-icon">{item.icon}</span><strong>{item.name}</strong><span className="report-count">{item.count}</span><button className="text-button" onClick={() => setNotice(`${item.name}: ${item.count ? "2 positive notes thanking local stores." : "No new reports."}`)}>View →</button></div>)}</div><div className="report-footer">✦ <span>Thanks for helping make shopping local a good experience for everyone.</span></div></section>}
+          {role === "Admin" && tab === "Reports" && (
+            <section className="page-section">
+              <div className="eyebrow muted">TRANSPARENCY & TRUST</div>
+              <h1 className="page-title">Community reports</h1>
+              <p className="page-intro">Review concerns submitted by customers and stores.</p>
+              <div className="report-summary"><div className="report-icon">✳</div><div><span className="eyebrow muted">REPORTS NEEDING ATTENTION</span><h2>{communityReports.length === 0 ? "All clear for now" : `${communityReports.length} report${communityReports.length === 1 ? "" : "s"} received`}</h2><p>{communityReports.length === 0 ? "There are no new community reports." : "Customer reports are waiting for barangay review."}</p></div><span className="clear-badge">{communityReports.length === 0 ? "✓ Clear" : "Review"}</span></div>
+              {communityReports.length > 0 && <div className="report-categories">{communityReports.map((report, index) => <div className="report-row" key={`${report}-${index}`}><span className="report-row-icon">⚑</span><strong>{report}</strong><button className="edit-button" onClick={() => setCommunityReports((reports) => reports.filter((_, itemIndex) => itemIndex !== index))}>Resolve</button></div>)}</div>}
+              <div className="report-footer">✦ <span>Thanks for helping make shopping local a good experience for everyone.</span></div>
+            </section>
+          )}
         </div>
         <footer className="main-footer"><span>© 2025 BarangayLink</span><span>Built for neighbors, with care <b>♥</b></span><button onClick={() => { localStorage.removeItem("barangaylink-demo"); setData(seed); setNotice("Demo data reset to its original seed."); }}>Reset demo data</button></footer>
       </section>
@@ -685,6 +764,23 @@ export default function Home() {
               <input value={scannerInput} onChange={(event) => setScannerInput(event.target.value)} placeholder="BL-XXXXX-1" />
             </label>
             <button className="button button-dark full-button" disabled={!scannerInput.trim()} onClick={() => completeScannedOrder(scannerInput)}>Verify & complete order <span>→</span></button>
+          </section>
+        </div>
+      )}
+      {showReport && (
+        <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowReport(false); }}>
+          <section className="checkout-modal" role="dialog" aria-modal="true" aria-labelledby="report-title">
+            <button className="modal-close" aria-label="Close report" onClick={() => setShowReport(false)}>×</button>
+            <span className="eyebrow muted">COMMUNITY SUPPORT</span>
+            <h2 id="report-title">Submit a <em>report.</em></h2>
+            <p>Describe the store, listing, order, or other concern clearly.</p>
+            <label className="input-label">Report details<textarea className="report-textarea" value={reportText} onChange={(event) => setReportText(event.target.value)} placeholder="What happened?" required /></label>
+            <button className="button button-dark full-button" disabled={!reportText.trim()} onClick={() => {
+              setCommunityReports((reports) => [`${customerName}: ${reportText.trim()}`, ...reports]);
+              setReportText("");
+              setShowReport(false);
+              setNotice("Report submitted to the barangay admin.");
+            }}>Submit report <span>→</span></button>
           </section>
         </div>
       )}

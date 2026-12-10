@@ -33,7 +33,7 @@ The app opens with one shared login page. Use these demo accounts:
 - Store owner: `store@barangaylink.ph` / `store123`
 - Admin: `admin@barangaylink.ph` / `admin123`
 
-- Choose **Customer**, **Store owner**, or **Admin** from the top-right demo view selector.
+- Sign in with one of the three role-specific demo accounts above.
 - As a customer, search/filter local products, add items to the basket, choose pickup or reservation, and check out. A mixed-store basket creates one separately tracked order per store. View each order under **My orders**.
 - The store owner can add products, advance orders from new → preparing → ready for pickup → completed, configure fulfillment, and view the assistant-access demo under **Settings**.
 - The admin can review/approve pending stores and inspect the community report view. Approved stores and new products are immediately visible in discovery.

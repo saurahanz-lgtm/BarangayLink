@@ -143,3 +143,9 @@ h1,h2,h3,p{margin-top:0}
 .demo-login strong{grid-column:1/-1;font-size:9px;color:#87948a;text-transform:uppercase;letter-spacing:1px}
 .demo-login button{border:1px solid #e5ebe5;background:#f8faf7;border-radius:6px;padding:9px 7px;font-size:8px;color:#607066;text-align:left}
 @media(max-width:760px){.login-page{grid-template-columns:1fr}.login-visual{height:180px;padding:22px 22px}.login-visual-copy{margin:auto 0}.login-visual-copy h1{font-size:29px;margin:8px 0}.login-visual-copy p{display:none}.login-neighborhood{display:none}.login-panel{padding:28px 20px;align-items:start}.login-card h2{font-size:29px}.demo-login{grid-template-columns:1fr}.topbar .signed-role{display:none}.logout-button{padding:7px}.login-icon{margin-bottom:18px}}
+.delete-button,.cancel-order-button{border:1px solid #ecdeda;background:#fff;color:#9a6557;border-radius:5px;padding:6px 9px;font-size:8px;font-weight:700}
+.owner-product .delete-button{margin-left:-4px}
+.order-cancel-row{border-top:1px solid #edf0eb;padding:8px 0;text-align:right}
+.report-submit-button{margin:-10px 0 18px}
+.report-textarea{min-height:110px;resize:vertical;border:1px solid #e4eae3;border-radius:6px;padding:10px;font:11px 'DM Sans',Arial,sans-serif;color:#405549}
+.assistant-permissions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:7px}
