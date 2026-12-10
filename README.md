@@ -1,5 +1,11 @@
 # BarangayLink
 
+## Live deployments
+
+- GitHub: https://github.com/saurahanz-lgtm/BarangayLink
+- Firebase project: `barangaylink-marketplace`
+- Vercel production: https://barangaylink-nine.vercel.app
+
 A responsive neighborhood marketplace MVP built with the Next.js App Router, TypeScript, and local CSS. It runs with seeded demo data and browser storage—no Firebase project, credentials, or payment account is required.
 
 ## Run locally
