@@ -73,12 +73,12 @@ export default function Home() {
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [loginError, setLoginError] = useState("");
-
-  const demoAccounts: Record<string, { password: string; role: Role; name: string }> = {
-    "customer@barangaylink.ph": { password: "customer123", role: "Customer", name: "Maria Santos" },
-    "store@barangaylink.ph": { password: "store123", role: "Store owner", name: "Lola Nena" },
-    "admin@barangaylink.ph": { password: "admin123", role: "Admin", name: "Barangay Admin" },
-  };
+  const [authMode, setAuthMode] = useState<"signup" | "login">("signup");
+  const [signupName, setSignupName] = useState("");
+  const [signupEmail, setSignupEmail] = useState("");
+  const [signupPassword, setSignupPassword] = useState("");
+  const [signupRole, setSignupRole] = useState<Role>("Customer");
+  const [adminCode, setAdminCode] = useState("");
 
   useEffect(() => {
     try {
@@ -373,9 +373,15 @@ export default function Home() {
   function signIn(event: React.FormEvent) {
     event.preventDefault();
     const email = loginEmail.trim().toLowerCase();
-    const account = demoAccounts[email];
+    let accounts: Record<string, { password: string; role: Role; name: string }> = {};
+    try {
+      accounts = JSON.parse(localStorage.getItem("barangaylink-accounts") ?? "{}");
+    } catch {
+      accounts = {};
+    }
+    const account = accounts[email];
     if (!account || account.password !== loginPassword) {
-      setLoginError("Hindi tama ang email o password.");
+      setLoginError("Hindi tama ang email o password, o walang account sa device na ito.");
       return;
     }
     setLoginError("");
@@ -384,6 +390,36 @@ export default function Home() {
     setTab(account.role === "Customer" ? "Discover" : "Overview");
     setAuthenticated(true);
     localStorage.setItem("barangaylink-session", JSON.stringify({ role: account.role, name: account.name }));
+  }
+
+  function signUp(event: React.FormEvent) {
+    event.preventDefault();
+    const email = signupEmail.trim().toLowerCase();
+    if (!signupName.trim() || !email || signupPassword.length < 6) {
+      setLoginError("Punan ang pangalan at gumamit ng password na may hindi bababa sa 6 characters.");
+      return;
+    }
+    if (signupRole === "Admin" && adminCode.trim() !== "BARANGAY2026") {
+      setLoginError("Hindi tama ang barangay admin registration code.");
+      return;
+    }
+    let accounts: Record<string, { password: string; role: Role; name: string }> = {};
+    try {
+      accounts = JSON.parse(localStorage.getItem("barangaylink-accounts") ?? "{}");
+    } catch {
+      accounts = {};
+    }
+    if (accounts[email]) {
+      setLoginError("Mayroon nang account gamit ang email na ito.");
+      return;
+    }
+    accounts[email] = { password: signupPassword, role: signupRole, name: signupName.trim() };
+    localStorage.setItem("barangaylink-accounts", JSON.stringify(accounts));
+    setRole(signupRole);
+    setCustomerName(signupName.trim());
+    setTab(signupRole === "Customer" ? "Discover" : "Overview");
+    setAuthenticated(true);
+    localStorage.setItem("barangaylink-session", JSON.stringify({ role: signupRole, name: signupName.trim() }));
   }
 
   function signOut() {
@@ -411,25 +447,50 @@ export default function Home() {
         <section className="login-panel">
           <div className="login-card">
             <span className="login-icon">b.</span>
-            <span className="eyebrow muted">WELCOME BACK</span>
-            <h2>Sign in to <em>BarangayLink</em></h2>
-            <p>Use one account to access the customer, store, or admin portal.</p>
-            <form onSubmit={signIn}>
-              <label className="login-label">Email address
-                <input type="email" value={loginEmail} onChange={(event) => setLoginEmail(event.target.value)} placeholder="name@barangaylink.ph" autoComplete="email" required />
-              </label>
-              <label className="login-label">Password
-                <input type="password" value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} placeholder="Enter your password" autoComplete="current-password" required />
-              </label>
-              {loginError && <div className="login-error" role="alert">{loginError}</div>}
-              <button className="button button-dark login-button" type="submit">Sign in <span>→</span></button>
-            </form>
-            <div className="demo-login">
-              <strong>Demo accounts</strong>
-              <button type="button" onClick={() => { setLoginEmail("customer@barangaylink.ph"); setLoginPassword("customer123"); }}>Customer · Maria</button>
-              <button type="button" onClick={() => { setLoginEmail("store@barangaylink.ph"); setLoginPassword("store123"); }}>Store owner · Lola Nena</button>
-              <button type="button" onClick={() => { setLoginEmail("admin@barangaylink.ph"); setLoginPassword("admin123"); }}>Admin · Barangay</button>
-            </div>
+            <span className="eyebrow muted">{authMode === "signup" ? "CREATE AN ACCOUNT" : "WELCOME BACK"}</span>
+            <h2>{authMode === "signup" ? "Join" : "Sign in"} <em>BarangayLink</em></h2>
+            <p>{authMode === "signup" ? "Create a customer, store owner, or verified barangay admin account." : "Use the account you created on this device."}</p>
+            {authMode === "signup" ? (
+              <form onSubmit={signUp}>
+                <label className="login-label">Full name
+                  <input value={signupName} onChange={(event) => setSignupName(event.target.value)} placeholder="Your name" autoComplete="name" required />
+                </label>
+                <label className="login-label">Email address
+                  <input type="email" value={signupEmail} onChange={(event) => setSignupEmail(event.target.value)} placeholder="name@example.com" autoComplete="email" required />
+                </label>
+                <label className="login-label">Password
+                  <input type="password" value={signupPassword} onChange={(event) => setSignupPassword(event.target.value)} placeholder="At least 6 characters" autoComplete="new-password" required />
+                </label>
+                <label className="login-label">Account type
+                  <select value={signupRole} onChange={(event) => setSignupRole(event.target.value as Role)}>
+                    <option>Customer</option>
+                    <option>Store owner</option>
+                    <option>Admin</option>
+                  </select>
+                </label>
+                {signupRole === "Admin" && (
+                  <label className="login-label">Barangay admin registration code
+                    <input value={adminCode} onChange={(event) => setAdminCode(event.target.value)} placeholder="Enter admin code" />
+                  </label>
+                )}
+                {loginError && <div className="login-error" role="alert">{loginError}</div>}
+                <button className="button button-dark login-button" type="submit">Create account <span>→</span></button>
+              </form>
+            ) : (
+              <form onSubmit={signIn}>
+                <label className="login-label">Email address
+                  <input type="email" value={loginEmail} onChange={(event) => setLoginEmail(event.target.value)} placeholder="name@example.com" autoComplete="email" required />
+                </label>
+                <label className="login-label">Password
+                  <input type="password" value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} placeholder="Enter your password" autoComplete="current-password" required />
+                </label>
+                {loginError && <div className="login-error" role="alert">{loginError}</div>}
+                <button className="button button-dark login-button" type="submit">Sign in <span>→</span></button>
+              </form>
+            )}
+            <button className="auth-mode-switch" type="button" onClick={() => { setLoginError(""); setAuthMode(authMode === "signup" ? "login" : "signup"); }}>
+              {authMode === "signup" ? "Already have an account? Sign in" : "New to BarangayLink? Create account"}
+            </button>
           </div>
         </section>
       </main>

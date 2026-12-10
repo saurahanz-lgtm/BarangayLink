@@ -149,3 +149,5 @@ h1,h2,h3,p{margin-top:0}
 .report-submit-button{margin:-10px 0 18px}
 .report-textarea{min-height:110px;resize:vertical;border:1px solid #e4eae3;border-radius:6px;padding:10px;font:11px 'DM Sans',Arial,sans-serif;color:#405549}
 .assistant-permissions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:7px}
+.login-label select{height:43px;border:1px solid #dde6dd;border-radius:7px;background:#fff;padding:0 12px;color:#405549;font-size:11px}
+.auth-mode-switch{width:100%;border:0;background:transparent;color:#58765f;font-size:10px;font-weight:700;text-align:center;padding:15px 5px 0}

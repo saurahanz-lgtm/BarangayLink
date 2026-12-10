@@ -26,14 +26,7 @@ npm start
 ```
 
 ## Demo walkthrough
-
-The app opens with one shared login page. Use these demo accounts:
-
-- Customer: `customer@barangaylink.ph` / `customer123`
-- Store owner: `store@barangaylink.ph` / `store123`
-- Admin: `admin@barangaylink.ph` / `admin123`
-
-- Sign in with one of the three role-specific demo accounts above.
+The app opens with signup. Create a Customer or Store Owner account, or create a Barangay Admin account using the admin registration code configured in the demo.
 - As a customer, search/filter local products, add items to the basket, choose pickup or reservation, and check out. A mixed-store basket creates one separately tracked order per store. View each order under **My orders**.
 - The store owner can add products, advance orders from new → preparing → ready for pickup → completed, configure fulfillment, and view the assistant-access demo under **Settings**.
 - The admin can review/approve pending stores and inspect the community report view. Approved stores and new products are immediately visible in discovery.
@@ -54,7 +47,7 @@ The app opens with one shared login page. Use these demo accounts:
 - Admin registration requires store name, category, neighborhood, owner name, ID type, ID number/reference, and an uploaded photo of a valid ID or barangay permit.
 - Store products require a real uploaded item photo, name, category, price, description, and stock quantity.
 
-Seeded demo accounts are a role selector, not real authentication: **Maria Santos** (customer), **Lola Nena’s Kitchen** (store owner), and **Barangay Admin**. The store dashboard includes a sample assistant, Romy Dela Cruz; it demonstrates access UI only.
+Accounts created before Firebase integration are stored only in browser local storage for the MVP. The store dashboard includes a sample assistant, Romy Dela Cruz; it demonstrates access UI only.
 
 ## Firebase integration path
 
